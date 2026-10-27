@@ -1,7 +1,7 @@
 [pack]
 id = "langtu.t88"
 name = "狼途 T88"
-version = "0.3.0"
+version = "0.4.0"
 min_app = "0.1.0"
 trust = "bundled"
 
@@ -19,6 +19,13 @@ notes = """
   写 06 → 灯变成“百花争艳”（驱动列表第 6 项）
   驱动在“动态呼吸”（第 7 项）下调亮度时发的是 07
   所以 byte3 必须作为参数传入；写死会在调亮度时顺带换灯效（v0.2 的 bug）
+
+★ 设备只写、读不到当前灯光状态，所以“当前灯效”由程序自己记（状态槽 light）：
+  - 灯光相关帧（light_off / static_white / lighting）都声明 memorize="light"
+  - 写成功后引擎记住「帧名 + 参数」；改亮度时沿用槽里那一帧，不换灯效
+  - light_off 声明 off=true，不覆盖记忆 → 关灯后再开灯能恢复上次的灯效
+  - 从没用过灯光时，亮度走 fallback_frame（static_white），不猜灯效编号
+  - 注意：在官方驱动里改过灯效，我们不知道（见 ui_hint 的说明）
 """
 
 [match]
@@ -82,12 +89,19 @@ recv = { timeout_ms = 1500, accept = { prefix = "05 10" } }
 name = "关闭灯光"
 bytes = "05 10 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 aa 55"
 checksum = "body"
+# 关灯也属于灯光状态槽，但 off=true 表示"不写入记忆"：
+# 关灯后仍然记得上一次的灯效，开灯时能原样恢复。
+memorize = "light"
+off = true
 
-# 灯效 1（静态恒亮）需要 RGB，帧结构和动态效果不同：byte11=00，bytes4-6 是颜色
+# 灯效 1（静态恒亮）需要 RGB，帧结构和动态效果不同：byte11=00，bytes4-6 是颜色。
+# byte12 是亮度，参数化后"调亮度"可以沿用这一帧而不换灯效。
 [frames.static_white]
 name = "静态恒亮（白光）"
-bytes = "05 10 00 01 ff ff ff 00 00 00 00 00 03 03 00 00 00 aa 55"
+bytes = "05 10 00 01 ff ff ff 00 00 00 00 00 {level} 03 00 00 00 aa 55"
 checksum = "body"
+memorize = "light"
+params = { level = { type = "u8", range = { min = 1, max = 5 }, default = 3 } }
 
 # ★ byte3 = 灯效编号，必须参数化。
 #   布局：05 10 00 <effect> ff 00 00 00 00 00 00 01 <level> 03 00 00 00 aa 55
@@ -95,7 +109,8 @@ checksum = "body"
 name = "灯效 / 亮度"
 bytes = "05 10 00 {effect} ff 00 00 00 00 00 00 01 {level} 03 00 00 00 aa 55"
 checksum = "body"
-params = { effect = { type = "u8", range = { min = 2, max = 20 }, labels = { "2" = "单点亮", "3" = "单熄灭", "4" = "繁星点点", "5" = "漫天飞雪", "6" = "百花争艳", "7" = "动态呼吸", "8" = "光谱循环", "9" = "彩泉涌动", "10" = "多彩纵横", "11" = "随波逐流", "12" = "峰回路转", "13" = "一触即发", "14" = "一石二鸟", "15" = "涟漪扩散", "16" = "川流不息", "17" = "重峦叠嶂", "18" = "斜风细雨", "19" = "来回穿梭", "20" = "自定义" } }, level = { type = "u8", range = { min = 1, max = 5 } } }
+memorize = "light"
+params = { effect = { type = "u8", range = { min = 2, max = 20 }, labels = { "2" = "单点亮", "3" = "单熄灭", "4" = "繁星点点", "5" = "漫天飞雪", "6" = "百花争艳", "7" = "动态呼吸", "8" = "光谱循环", "9" = "彩泉涌动", "10" = "多彩纵横", "11" = "随波逐流", "12" = "峰回路转", "13" = "一触即发", "14" = "一石二鸟", "15" = "涟漪扩散", "16" = "川流不息", "17" = "重峦叠嶂", "18" = "斜风细雨", "19" = "来回穿梭", "20" = "自定义" } }, level = { type = "u8", range = { min = 1, max = 5 }, default = 3 } }
 
 [frames.handshake]
 name = "握手"
@@ -109,11 +124,23 @@ checksum = "body"
 
 # ---------------------------------------------------------------- capabilities
 
+# 开灯 = 恢复状态槽里记下的最后一帧（灯效 + 亮度）。
+# 没有记忆（从没用过灯光）时退到 fallback_frame：静态恒亮 + 默认亮度。
+# 注意：restore 能力不绑定 frame——真正发哪一帧是运行时从记忆里取的。
+[capabilities.light_on]
+name = "开启灯光"
+kind = "action"
+restore = "light"
+fallback_frame = "static_white"
+order = 0
+ui_hint = "恢复上次的灯效与亮度"
+
 [capabilities.light_off]
 name = "关闭灯光"
 kind = "action"
 frame = "light_off"
-ui_hint = "官方软件不会同步显示此状态"
+order = 1
+ui_hint = "关灯后仍记得上次的灯效，开灯可恢复"
 
 [capabilities.static_white]
 name = "静态恒亮（白光）"
@@ -133,12 +160,17 @@ group = "灯效"
 order = 1
 ui_hint = "切换灯效；亮度沿用上次设置"
 
+# 亮度和灯效共用同一帧，但**发哪一帧由状态槽决定**：
+#   当前是动态灯效 → 沿用 lighting 帧（换 brightness 字节）
+#   当前是静态恒亮 → 沿用 static_white 帧（灯效保持不变）
+#   从来没有灯光状态 → 用 fallback_frame（静态恒亮），不猜灯效编号
 [capabilities.brightness]
 name = "背光亮度"
 kind = "write"
 frame = "lighting"
 param = "level"
-ui_hint = "1 = 最暗，5 = 最亮；灯效沿用上次选择"
+fallback_frame = "static_white"
+ui_hint = "1 = 最暗，5 = 最亮；灯效保持不变"
 
 [capabilities.battery]
 name = "电量"

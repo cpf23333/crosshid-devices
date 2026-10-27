@@ -150,10 +150,10 @@ async function boot() {
     }
   }
 
-  // ---- 其余动作（关灯等） ----
-  const others = caps.filter(
-    (c) => c.kind === "action" && c.group !== groupName
-  );
+  // ---- 其余动作（开灯 / 关灯，按 order 排） ----
+  const others = caps
+    .filter((c) => c.kind === "action" && c.group !== groupName)
+    .sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
   if (!others.length) {
     othersSection.style.display = "none";
   } else {
