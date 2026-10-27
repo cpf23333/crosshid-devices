@@ -1,0 +1,97 @@
+[pack]
+id = "rapoo.vt9pro"
+name = "雷柏 VT9 PRO"
+version = "0.2.0"
+min_app = "0.1.0"
+trust = "bundled"
+
+[device]
+vendor = "Rapoo"
+model = "VT9 PRO"
+readable = true
+notes = """
+来源：fixtures/2026-10-25-config.pcap、fixtures/2026-10-26-dpi.pcap
+控制管道 SET_REPORT 下发 / 轮询 GET_REPORT 取应答
+状态字节：0x02 = 处理中，0x01 = 完成
+"""
+
+[match]
+vid = 0x24AE
+pid = [0x14A9]
+product_regex = "^Rapoo.*Gaming"
+usage_pages = [0xFF00]
+
+[transport.windows]
+locate = { mi = 1, col = 5 }
+report_id = 0x06
+usage = 0x0E
+frame_len = 33
+handle = "overlapped"
+recv_mode = "control"
+status = "verified"
+
+[transport.linux]
+status = "unverified"
+
+[transport.macos]
+status = "unsupported"
+
+[checksums.none]
+algo = "none"
+
+[wire.read]
+tokens = [["const", 0xA5], ["const", 0xA4], ["len8"], ["addr16le"], ["pad_to", 32]]
+checksum = "none"
+
+[wire.write]
+tokens = [
+  ["const", 0xA5], ["const", 0xA5], ["len8"], ["addr16le"],
+  ["const16le", 0x0000], ["payload"], ["pad_to", 32],
+]
+checksum = "none"
+
+[flows.dpi_read]
+send = "read"
+recv = { timeout_ms = 1500, accept = { index = 0, eq = 1 }, busy = { index = 0, eq = 2 } }
+extract = { offset = 16, type = "u16le" }
+
+[flows.dpi_write]
+send = "write"
+recv = { timeout_ms = 1500, accept = { index = 0, eq = 1 }, busy = { index = 0, eq = 2 } }
+
+[channels.status]
+locate = { mi = 1, col = 9 }
+report_id = 0x07
+usage = 0x02
+usage_page = 0xFF00
+mode = "push"
+frame_len = 19
+frame_includes_report_id = true
+
+[capabilities.battery]
+name = "电量"
+kind = "listen"
+channel = "status"
+field = { offset = 7, type = "u8", unit = "%" }   # 去掉报告 ID 后电量在偏移 7
+ui_hint = "使用鼠标时自动更新（空闲不推送）"
+
+[capabilities.dpi_gear]
+name = "DPI 档位"
+kind = "read_write"
+read_addr = 0x0888
+read_len = 0x18
+write_addr = 0x0888
+write_payload = { len = 0x14 }
+flow_read = "dpi_read"
+flow_write = "dpi_write"
+allowed_offsets = [16, 17]
+field = { offset = 20, type = "u16le" }   # 应答里当前档位的位置（4 字节状态头 + 16）
+write_field = { offset = 16, type = "u16le" }   # 写载荷里档位的位置
+range = { min = 0, max = 6 }
+labels = { 0 = "400", 1 = "800", 2 = "1200", 3 = "1600", 4 = "2400", 5 = "3580", 6 = "40000" }
+unit = "dpi"
+
+[safety]
+backup_before_write = true
+verify_after_write = true
+rollback_on_mismatch = true

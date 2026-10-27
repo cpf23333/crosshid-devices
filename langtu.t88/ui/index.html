@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>狼途 T88</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div class="title">
+      <h1>狼途 T88</h1>
+      <span class="sub">灯光控制 · 界面由设备包声明渲染</span>
+    </div>
+    <div class="battery" id="battery" title="设备心跳帧里的电量">电量 —</div>
+  </header>
+
+  <main>
+    <section id="effects">
+      <h2>灯效</h2>
+      <p class="note" id="effect-note">
+        设备只写、读不到当前灯效，高亮表示<strong>本程序上次选择</strong>，可能与官方驱动不一致。
+      </p>
+      <div class="grid" id="effect-grid"></div>
+    </section>
+
+    <section id="brightness">
+      <h2>背光亮度</h2>
+      <div class="seg" id="brightness-seg"></div>
+    </section>
+
+    <section id="others">
+      <h2>快捷操作</h2>
+      <div class="row" id="other-row"></div>
+    </section>
+  </main>
+
+  <footer id="status">就绪</footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

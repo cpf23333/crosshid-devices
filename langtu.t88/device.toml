@@ -1,0 +1,156 @@
+[pack]
+id = "langtu.t88"
+name = "狼途 T88"
+version = "0.3.0"
+min_app = "0.1.0"
+trust = "bundled"
+
+[device]
+vendor = "Langtu"
+model = "T88"
+readable = false
+notes = """
+来源：fixtures/2026-10-25-t88.pcap、fixtures/2026-10-26-light.pcap、out/t88-bright.pcap
+中断端点 0x05/0x85，32 字节帧，校验和 = 前 31 字节之和 & 0xFF
+必须同步句柄（OVERLAPPED 返回 ERROR_INVALID_PARAMETER）
+接收帧会夹杂心跳 20 01，需按前缀过滤
+
+★ 灯光帧的 byte3 不是“寄存器号”，而是**灯效编号**：
+  写 06 → 灯变成“百花争艳”（驱动列表第 6 项）
+  驱动在“动态呼吸”（第 7 项）下调亮度时发的是 07
+  所以 byte3 必须作为参数传入；写死会在调亮度时顺带换灯效（v0.2 的 bug）
+"""
+
+[match]
+vid = 0x05AC
+pid = [0x024F]
+product_regex = "^T88"
+usage_pages = [0xFF60, 0xFF59]
+
+[transport.windows]
+locate = { mi = 3 }
+frame_len = 32
+usage = 0x61
+api_prefix = 0x00
+handle = "sync"
+recv_mode = "interrupt"
+status = "verified"
+
+[transport.linux]
+status = "unverified"
+
+[transport.macos]
+status = "unverified"
+
+[checksums.body]
+algo = "sum8"
+span = "0..31"
+target = 31
+
+[wire.write]
+tokens = [
+  ["const", 0x05], ["const", 0x10], ["const", 0x00], ["const8", "reg"],
+  ["payload"], ["const", 0xAA], ["const", 0x55], ["pad_to", 31],
+]
+checksum = "body"
+
+# ---------------------------------------------------------------- flows
+
+[flows.light_off]
+send = { frame = "light_off" }
+recv = { timeout_ms = 1500, accept = { prefix = "05 10" } }
+
+[flows.static_white]
+send = { frame = "static_white" }
+recv = { timeout_ms = 1500, accept = { prefix = "05 10" } }
+
+[flows.lighting]
+send = { frame = "lighting" }
+recv = { timeout_ms = 1500, accept = { prefix = "05 10" } }
+
+[flows.heartbeat]
+send = { frame = "heartbeat" }
+recv = { timeout_ms = 1500, accept = { prefix = "20 01" } }
+
+[flows.write]
+send = "write"
+recv = { timeout_ms = 1500, accept = { prefix = "05 10" } }
+
+# ---------------------------------------------------------------- frames
+
+[frames.light_off]
+name = "关闭灯光"
+bytes = "05 10 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 aa 55"
+checksum = "body"
+
+# 灯效 1（静态恒亮）需要 RGB，帧结构和动态效果不同：byte11=00，bytes4-6 是颜色
+[frames.static_white]
+name = "静态恒亮（白光）"
+bytes = "05 10 00 01 ff ff ff 00 00 00 00 00 03 03 00 00 00 aa 55"
+checksum = "body"
+
+# ★ byte3 = 灯效编号，必须参数化。
+#   布局：05 10 00 <effect> ff 00 00 00 00 00 00 01 <level> 03 00 00 00 aa 55
+[frames.lighting]
+name = "灯效 / 亮度"
+bytes = "05 10 00 {effect} ff 00 00 00 00 00 00 01 {level} 03 00 00 00 aa 55"
+checksum = "body"
+params = { effect = { type = "u8", range = { min = 2, max = 20 }, labels = { "2" = "单点亮", "3" = "单熄灭", "4" = "繁星点点", "5" = "漫天飞雪", "6" = "百花争艳", "7" = "动态呼吸", "8" = "光谱循环", "9" = "彩泉涌动", "10" = "多彩纵横", "11" = "随波逐流", "12" = "峰回路转", "13" = "一触即发", "14" = "一石二鸟", "15" = "涟漪扩散", "16" = "川流不息", "17" = "重峦叠嶂", "18" = "斜风细雨", "19" = "来回穿梭", "20" = "自定义" } }, level = { type = "u8", range = { min = 1, max = 5 } } }
+
+[frames.handshake]
+name = "握手"
+bytes = "02 00"
+checksum = "body"
+
+[frames.heartbeat]
+name = "心跳（驱动每 15 秒）"
+bytes = "20 01"
+checksum = "body"
+
+# ---------------------------------------------------------------- capabilities
+
+[capabilities.light_off]
+name = "关闭灯光"
+kind = "action"
+frame = "light_off"
+ui_hint = "官方软件不会同步显示此状态"
+
+[capabilities.static_white]
+name = "静态恒亮（白光）"
+kind = "action"
+frame = "static_white"
+group = "灯效"
+order = 0
+
+# 灯效与亮度共用同一帧：effect 与 level 是两个独立参数。
+# `param` 声明“本能力控制帧里的哪个参数”，UI 据此生成子菜单。
+[capabilities.light_effect]
+name = "灯效"
+kind = "write"
+frame = "lighting"
+param = "effect"
+group = "灯效"
+order = 1
+ui_hint = "切换灯效；亮度沿用上次设置"
+
+[capabilities.brightness]
+name = "背光亮度"
+kind = "write"
+frame = "lighting"
+param = "level"
+ui_hint = "1 = 最暗，5 = 最亮；灯效沿用上次选择"
+
+[capabilities.battery]
+name = "电量"
+kind = "listen"
+channel = "heartbeat"
+field = { offset = 3, type = "u8", unit = "%" }
+ui_hint = "心跳帧第 3 字节，实测会随使用下降（100 → 99）"
+
+[channels.heartbeat]
+report_id = 0x20
+usage_page = 0xFF60
+mode = "poll"
+flow = "heartbeat"
+frame_len = 32
+interval_hint_s = 15

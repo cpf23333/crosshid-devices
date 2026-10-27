@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>雷柏 VT9 PRO</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div class="title">
+      <h1>雷柏 VT9 PRO</h1>
+      <span class="sub">DPI 与电量 · 界面由设备包声明渲染</span>
+    </div>
+    <div class="battery" id="battery">电量 —</div>
+  </header>
+
+  <main>
+    <section id="dpi-sec">
+      <h2>DPI 档位</h2>
+      <p class="note">
+        鼠标<strong>可回读</strong>：高亮表示设备当前真实档位（来自设备应答，不是记忆值）。
+      </p>
+      <div class="grid" id="dpi-grid"></div>
+      <div class="current">当前：<span id="dpi-current">—</span></div>
+    </section>
+
+    <section id="other-sec">
+      <h2>其它</h2>
+      <div class="row" id="other-row"></div>
+    </section>
+  </main>
+
+  <footer id="status">就绪</footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
