@@ -20,8 +20,8 @@ const brightnessSection = document.getElementById("brightness");
 const othersSection = document.getElementById("others");
 const effectsSection = document.getElementById("effects");
 
-// 本程序上次选择（设备只写，读不到真实状态）
-const lastPick = { effect: null, level: null };
+// 本程序上次选择：由 dev_caps 的 value / selected 回显（状态槽记忆，存于数据目录）
+// 设备读不到真实状态，所以这里显示的是"本程序上次设置"，可能与官方驱动不一致。
 
 function setStatus(text, bad = false) {
   statusEl.textContent = text;
@@ -65,6 +65,23 @@ async function boot() {
     return;
   }
 
+  // 设备是"可回读"还是"只写"由设备包声明，界面按它说明高亮的含义
+  const noteEl = document.getElementById("effect-note");
+  let devInfo = null;
+  try {
+    devInfo = await inv("dev_info");
+  } catch (_) {
+    /* 老版本后端没有这个命令，按只写处理 */
+  }
+  if (noteEl) {
+    if (devInfo && devInfo.readable) {
+      noteEl.textContent = "设备可回读：高亮表示设备当前值。";
+    } else {
+      noteEl.innerHTML =
+        "设备只写、读不到当前灯效，高亮表示<strong>本程序上次设置</strong>（或设备包默认值），可能与官方驱动不一致。";
+    }
+  }
+
   // ---- 顶部电量（listen 能力） ----
   const listenCaps = caps.filter((c) => c.kind === "listen");
   const batteryCap = listenCaps[0];
@@ -94,11 +111,10 @@ async function boot() {
       if (cap.choices && cap.choices.length) {
         for (const ch of cap.choices) {
           effectGrid.appendChild(
-            makeTile(ch.label, lastPick.effect === ch.value, async () => {
+            makeTile(ch.label, cap.value === ch.value, async () => {
               const vars = {};
               vars[cap.param || "value"] = ch.value;
               await act(cap.key, vars, ch.label);
-              lastPick.effect = ch.value;
               [...effectGrid.children].forEach((el) => el.classList.remove("active"));
               setActiveByLabel(ch.label);
             })
@@ -109,7 +125,7 @@ async function boot() {
       // 无参数的固定帧动作（例：静态恒亮）→ 单独一块磁贴
       if (cap.kind === "action") {
         effectGrid.appendChild(
-          makeTile(cap.name, false, async () => {
+          makeTile(cap.name, !!cap.selected, async () => {
             await act(cap.key, {}, cap.name);
             [...effectGrid.children].forEach((el) => el.classList.remove("active"));
             setActiveByLabel(cap.name);
@@ -118,6 +134,10 @@ async function boot() {
       }
     }
   }
+
+  // 关灯状态：磁贴高亮仍表示"开灯后恢复的灯效"，但压暗，避免误以为灯是亮的
+  const offCap = caps.find((c) => c.key === "light_off");
+  if (offCap && offCap.selected) effectGrid.classList.add("is-off");
 
   function setActiveByLabel(label) {
     for (const el of effectGrid.children) {
@@ -135,13 +155,12 @@ async function boot() {
     for (const cap of ranged) {
       for (let v = cap.min; v <= cap.max; v++) {
         const b = document.createElement("button");
-        b.className = "seg-btn";
+        b.className = "seg-btn" + (cap.value === v ? " active" : "");
         b.textContent = String(v);
         b.onclick = async () => {
           const vars = {};
           vars[cap.param || "level"] = v;
           await act(cap.key, vars, `${cap.name} ${v}`);
-          lastPick.level = v;
           [...brightnessSeg.children].forEach((el) => el.classList.remove("active"));
           b.classList.add("active");
         };
@@ -159,14 +178,45 @@ async function boot() {
   } else {
     for (const cap of others) {
       const b = document.createElement("button");
-      b.className = "btn";
+      b.className = "btn" + (cap.selected ? " active" : "");
       b.textContent = cap.name;
-      b.onclick = () => act(cap.key, {}, cap.name);
+      b.onclick = async () => {
+        await act(cap.key, {}, cap.name);
+        // 开/关是互斥的：点完刷新高亮
+        [...otherRow.children].forEach((el) => el.classList.remove("active"));
+        b.classList.add("active");
+      };
       otherRow.appendChild(b);
     }
+    // 恢复初始状态：把设备包 [initial.light] 发给设备（显式操作，不自动）
+    const resetBtn = document.createElement("button");
+    resetBtn.className = "btn";
+    resetBtn.textContent = "恢复初始（静态恒亮）";
+    resetBtn.title = "把设备包声明的初始状态发给键盘，并把当前状态记忆重置为它";
+    resetBtn.onclick = async () => {
+      resetBtn.disabled = true;
+      try {
+        await inv("dev_reset", { slot: "light" });
+        location.reload();
+      } catch (e) {
+        setStatus("恢复初始失败: " + e, true);
+        resetBtn.disabled = false;
+      }
+    };
+    otherRow.appendChild(resetBtn);
   }
 
-  setStatus(`已就绪（${caps.length} 个能力）`);
+  // 只看"设置类"能力判断来源：listen 的实时值（电量）不算"上次设置"
+  const settingCaps = caps.filter((c) => c.kind !== "listen");
+  const known = settingCaps.some((c) => (c.value != null || c.selected) && !c.fromInitial);
+  const initial = settingCaps.some((c) => c.fromInitial);
+  setStatus(
+    known
+      ? `已就绪（${caps.length} 个能力）· 已回显本程序上次设置`
+      : initial
+        ? `已就绪（${caps.length} 个能力）· 已回显设备包默认值（尚未设置）`
+        : `已就绪（${caps.length} 个能力）· 还没有设置记录（设备只写）`
+  );
 
   // ---- 电量轮询 ----
   if (batteryCap) {

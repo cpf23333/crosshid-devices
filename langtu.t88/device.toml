@@ -1,7 +1,7 @@
 [pack]
 id = "langtu.t88"
 name = "狼途 T88"
-version = "0.4.0"
+version = "0.5.0"
 min_app = "0.1.0"
 trust = "bundled"
 
@@ -186,3 +186,13 @@ mode = "poll"
 flow = "heartbeat"
 frame_len = 32
 interval_hint_s = 15
+
+# ---------------------------------------------------------------- 初始状态
+#
+# 没有本程序记忆时（新机器 / 新设备包刚接入）：
+#   - 界面按它回显，并注明"设备包默认值（尚未设置）"
+#   - 引擎的亮度 / 开灯兜底也用它，而不是猜灯效编号
+# 它**不会自动写给设备**；只有用户点「恢复初始状态」（crosshid reset）才发。
+[initial.light]
+frame = "static_white"
+params = { level = 3 }
