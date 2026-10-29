@@ -21,6 +21,12 @@ header {
 }
 .title h1 { margin: 0; font-size: 16px; }
 .sub { color: var(--muted); font-size: 12px; }
+.conn {
+  color: var(--muted); font-size: 12px;
+  padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px;
+}
+.conn.bad { color: var(--danger); border-color: var(--danger); }
+
 .battery {
   padding: 6px 12px; border-radius: 999px;
   border: 1px solid var(--line); background: var(--panel);
