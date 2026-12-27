@@ -8,6 +8,7 @@ trust = "bundled"
 [device]
 vendor = "Rapoo"
 model = "VT9 PRO"
+type = "mouse"
 readable = true
 notes = """
 来源：fixtures/2026-10-25-config.pcap、fixtures/2026-10-26-dpi.pcap

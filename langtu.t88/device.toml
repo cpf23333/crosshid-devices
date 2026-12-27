@@ -8,6 +8,7 @@ trust = "bundled"
 [device]
 vendor = "Langtu"
 model = "T88"
+type = "mouse"
 readable = false
 notes = """
 来源：fixtures/2026-10-25-t88.pcap、fixtures/2026-10-26-light.pcap、out/t88-bright.pcap
