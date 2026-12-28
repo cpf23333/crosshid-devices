@@ -84,6 +84,14 @@ channel = "status"
 field = { offset = 7, type = "u8", unit = "%" }   # 去掉报告 ID 后电量在偏移 7
 ui_hint = "使用鼠标时自动更新（空闲不推送）"
 
+[capabilities.charging]
+name = "充电状态"
+kind = "listen"
+channel = "status"
+field = { offset = 6, type = "u8", unit = "charge" }
+labels = { 0 = "未知", 1 = "未充电", 2 = "充电中" }
+ui_hint = "由同一份状态推送解析；0=未知，1=未充电，2=充电中（容器按 unit=charge 识别）"
+
 [capabilities.dpi_gear]
 name = "DPI 档位"
 kind = "read_write"
