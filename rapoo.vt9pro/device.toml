@@ -1,16 +1,20 @@
 [pack]
 id = "rapoo.vt9pro"
-name = "雷柏 VT9 PRO"
+name = "雷柏 VT9 PRO V2"
 version = "0.2.0"
 min_app = "0.1.0"
 trust = "bundled"
 
 [device]
 vendor = "Rapoo"
-model = "VT9 PRO"
+model = "VT9 PRO V2"
 type = "mouse"
 readable = true
 notes = """
+本机实测硬件：雷柏 VT9 PRO V2（接收器 24AE:14A9，product string "Rapoo Gaming Device"）。
+pack.id 与目录仍保留 rapoo.vt9pro 以兼容已有 state.toml、任务栏图标覆盖和配置引用。
+VT9 PRO 一代（旧接收器为 24AE:1601）未在本机验证，可能使用不同的报表/协议；
+如要支持一代，应先用抓包与真机验证，再单独适配/添加变体包，不要把本包的 PID 直接扩大到一代。
 来源：fixtures/2026-10-25-config.pcap、fixtures/2026-10-26-dpi.pcap
 控制管道 SET_REPORT 下发 / 轮询 GET_REPORT 取应答
 状态字节：0x02 = 处理中，0x01 = 完成
