@@ -11,10 +11,13 @@ model = "VT9 PRO V2"
 type = "mouse"
 readable = true
 notes = """
-本机实测硬件：雷柏 VT9 PRO V2（接收器 24AE:14A9，product string "Rapoo Gaming Device"）。
+本机实测硬件：雷柏 VT9 PRO V2（这只鼠标目前通过接收器 24AE:14A9 接入，product string "Rapoo Gaming Device"）。
+多个开源工具/社区记录也把 24AE:14A9 标为 VT9 PRO V2；但这是社区观测，不是厂商官方排他保证：
+不能确定所有 24AE:14A9 都只有 V2，也不能确定所有 V2（换接收器/固件/有线连接）都是 24AE:14A9。
 pack.id 与目录仍保留 rapoo.vt9pro 以兼容已有 state.toml、任务栏图标覆盖和配置引用。
-VT9 PRO 一代（旧接收器为 24AE:1601）未在本机验证，可能使用不同的报表/协议；
-如要支持一代，应先用抓包与真机验证，再单独适配/添加变体包，不要把本包的 PID 直接扩大到一代。
+VT9 PRO 一代/其它变体未在本机验证；社区资料出现过 24AE:1601、24AE:1205 等不同接收器记录，可能使用不同报表/协议。
+如要支持一代，应先用抓包与真机验证，再单独适配/添加变体包，不要把本包的 PID 直接扩大到未验证变体。
+当前 match 只匹配本机已验证的 0x14A9，不代表 0x14A9 是 V2 的官方唯一身份证。
 来源：fixtures/2026-10-25-config.pcap、fixtures/2026-10-26-dpi.pcap
 控制管道 SET_REPORT 下发 / 轮询 GET_REPORT 取应答
 状态字节：0x02 = 处理中，0x01 = 完成
