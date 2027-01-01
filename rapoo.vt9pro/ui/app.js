@@ -22,6 +22,31 @@ function setStatus(t, bad = false) {
   statusEl.classList.toggle("bad", bad);
 }
 
+let connectionOk = true;
+function applyConnectionUI() {
+  for (const b of document.querySelectorAll("button")) {
+    if (!connectionOk) b.disabled = true;
+    else if (b.dataset.busy !== "1") b.disabled = false;
+  }
+}
+function handleConnection(c) {
+  const ok = !!(c && c.state === "connected" && c.configurable);
+  const changed = ok !== connectionOk;
+  connectionOk = ok;
+  applyConnectionUI();
+  if (!ok) {
+    setStatus(
+      c && c.state === "wrong_bus"
+        ? "当前连接方式不支持配置，请切换到设备包支持的连接模式"
+        : "设备未连接，请检查连接",
+      true
+    );
+  } else if (changed) {
+    setStatus("设备已重新连接");
+  }
+}
+if (window.nshConnection) window.nshConnection.onChange(handleConnection);
+
 async function boot() {
   let caps = [];
   try {
@@ -98,6 +123,7 @@ async function boot() {
       b.innerHTML = `<span class="v">${ch.label}</span><span class="u">DPI</span>`;
       b.onclick = async () => {
         b.disabled = true;
+        b.dataset.busy = "1";
         try {
           const got = await inv("dev_set", { cap: labeled.key, value: ch.value });
           paintCurrent(got);
@@ -105,7 +131,8 @@ async function boot() {
         } catch (e) {
           setStatus("切换失败: " + e, true);
         } finally {
-          b.disabled = false;
+          delete b.dataset.busy;
+          if (connectionOk) b.disabled = false;
         }
       };
       dpiGrid.appendChild(b);
@@ -166,6 +193,8 @@ async function boot() {
   }
 
   setStatus(`已就绪（${caps.length} 个能力）`);
+  if (!connectionOk) setStatus("设备未连接，请检查连接", true);
+  applyConnectionUI();
 
   // ---- 电量轮询 ----
   if (batteryCap) {

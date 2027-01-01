@@ -28,16 +28,39 @@ function setStatus(text, bad = false) {
   statusEl.classList.toggle("bad", bad);
 }
 
+const connEl = document.getElementById("conn");
+let connectionOk = true;
+function applyConnection(c) {
+  connectionOk = !!(c && c.state === "connected" && c.configurable);
+  if (connEl) {
+    const busLabel = (b) => (b === "bluetooth" ? "蓝牙" : b === "usb" ? "USB/2.4G" : b || "未知");
+    connEl.classList.toggle("bad", !connectionOk);
+    if (c && c.state === "connected") {
+      connEl.textContent = `已连接·${busLabel(c.bus)}`;
+    } else if (c && c.state === "wrong_bus") {
+      connEl.textContent = `${busLabel(c.bus)}（该模式不支持配置，请切到 USB/2.4G）`;
+    } else {
+      connEl.textContent = "未连接";
+    }
+  }
+  for (const b of document.querySelectorAll("button")) {
+    if (!connectionOk) b.disabled = true;
+    else if (b.dataset.busy !== "1") b.disabled = false;
+  }
+}
+
 function makeTile(label, active, onClick) {
   const b = document.createElement("button");
   b.className = "tile" + (active ? " active" : "");
   b.textContent = label;
   b.onclick = async () => {
     b.disabled = true;
+    b.dataset.busy = "1";
     try {
       await onClick();
     } finally {
-      b.disabled = false;
+      delete b.dataset.busy;
+      if (connectionOk) b.disabled = false;
     }
   };
   return b;
@@ -73,20 +96,8 @@ async function boot() {
   } catch (_) {
     /* 老版本后端没有这个命令，按只写处理 */
   }
-  const connEl = document.getElementById("conn");
-  if (connEl && devInfo && devInfo.connection) {
-    const c = devInfo.connection;
-    const busLabel = (b) => (b === "bluetooth" ? "蓝牙" : b === "usb" ? "USB/2.4G" : b || "未知");
-    if (c.state === "connected") {
-      connEl.textContent = `已连接·${busLabel(c.bus)}`;
-    } else if (c.state === "wrong_bus") {
-      connEl.textContent = `${busLabel(c.bus)}（该模式不支持配置，请切到 USB/2.4G）`;
-      connEl.classList.add("bad");
-    } else {
-      connEl.textContent = "未连接";
-      connEl.classList.add("bad");
-    }
-  }
+  applyConnection(devInfo && devInfo.connection);
+  if (window.nshConnection) window.nshConnection.onChange(applyConnection);
 
   if (noteEl) {
     if (devInfo && devInfo.readable) {
@@ -232,6 +243,7 @@ async function boot() {
         ? `已就绪（${caps.length} 个能力）· 已回显设备包默认值（尚未设置）`
         : `已就绪（${caps.length} 个能力）· 还没有设置记录（设备只写）`
   );
+  applyConnection((window.nshConnection && window.nshConnection.current) || (devInfo && devInfo.connection));
 
   // ---- 电量轮询 ----
   if (batteryCap) {
