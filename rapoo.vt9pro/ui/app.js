@@ -37,20 +37,54 @@ async function boot() {
 
   // ---- 电量（listen） ----
   const listenCaps = caps.filter((c) => c.kind === "listen");
-  const batteryCap = listenCaps[0];
-  function paintBattery(v) {
-    if (v == null) {
-      batteryEl.textContent = "电量 —";
+  // Never rely on capability ordering: charging also has labels after v0.2.0.
+  const batteryCap =
+    listenCaps.find((c) => c.unit === "%") ||
+    listenCaps.find((c) => !(c.choices && c.choices.length)) ||
+    listenCaps[0];
+  const chargingCap = listenCaps.find(
+    (c) => c !== batteryCap && c.choices && c.choices.length
+  );
+  function chargeLabel(v) {
+    if (!chargingCap || v == null) return "";
+    const hit = chargingCap.choices.find((x) => Number(x.value) === Number(v));
+    return hit ? hit.label : String(v);
+  }
+  let batteryValue = batteryCap ? batteryCap.value : null;
+  let chargingValue = chargingCap ? chargingCap.value : null;
+  function renderBattery() {
+    if (!batteryCap) {
+      batteryEl.style.display = "none";
       return;
     }
-    batteryEl.textContent = `电量 ${v}${batteryCap.unit || ""}`;
-    batteryEl.classList.toggle("low", v <= 20);
+    let text =
+      batteryValue == null
+        ? "电量 —"
+        : `电量 ${batteryValue}${batteryCap.unit || ""}`;
+    if (chargingCap) {
+      const label = chargeLabel(chargingValue);
+      if (label) text += ` · ${label}`;
+    }
+    batteryEl.textContent = text;
+    batteryEl.classList.toggle(
+      "low",
+      batteryValue != null && batteryValue <= 20
+    );
   }
-  if (batteryCap) paintBattery(batteryCap.value);
-  else batteryEl.style.display = "none";
+  function paintBattery(v) {
+    batteryValue = v;
+    renderBattery();
+  }
+  function paintCharging(v) {
+    chargingValue = v;
+    renderBattery();
+  }
+  renderBattery();
 
   // ---- 带 labels 的能力 → 磁贴（DPI 档位） ----
-  const labeled = caps.find((c) => c.choices && c.choices.length);
+  const labeled = caps.find(
+    (c) => c.kind !== "listen" && c.choices && c.choices.length
+  );
   if (labeled) {
     const labelOf = (v) => {
       const hit = labeled.choices.find((x) => Number(x.value) === Number(v));
@@ -139,6 +173,7 @@ async function boot() {
       try {
         const vals = await inv("dev_listen");
         paintBattery(vals[batteryCap.key]);
+        if (chargingCap) paintCharging(vals[chargingCap.key]);
       } catch (_) {}
     }, 2000);
   }
